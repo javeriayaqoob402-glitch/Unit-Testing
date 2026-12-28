@@ -29,3 +29,4 @@ The IP changes on every deployment.
 
 ## 6. Clean up
     terraform destroy
+addig
