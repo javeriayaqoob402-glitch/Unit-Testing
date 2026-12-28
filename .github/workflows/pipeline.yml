@@ -1,9 +1,7 @@
 ```yaml
 name: pipeline
-
 on:
-  push:
-    branches: [main]
+  push: { branches: [main] }
   pull_request:
 
 permissions:
@@ -12,13 +10,9 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
-
     steps:
       - uses: actions/checkout@v5
-
-      - name: Start application
-        run: cp .env.example .env && docker compose up -d --build
-
+      - run: cp .env.example .env && docker compose up -d --build
       - name: Test login
         run: |
           curl --fail --retry 20 --retry-delay 3 --retry-all-errors \
@@ -28,45 +22,24 @@ jobs:
 
   deploy:
     needs: test
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && vars.AWS_ROLE_ARN != ''
     runs-on: ubuntu-latest
-
     permissions:
       contents: read
       id-token: write
-
     steps:
       - uses: actions/checkout@v5
-
-      - name: Configure AWS
-        uses: aws-actions/configure-aws-credentials@v5
+      - uses: aws-actions/configure-aws-credentials@v5
         with:
-          role-to-assume: arn:aws:iam::865681832736:role/mern-github-deploy
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
           aws-region: us-east-1
-
-      - name: Login to ECR
-        id: ecr
+      - id: ecr
         uses: aws-actions/amazon-ecr-login@v2
-
-      - name: Build and push images
+      - name: Build and push
         run: |
           for s in frontend backend; do
             docker build -t ${{ steps.ecr.outputs.registry }}/mern-$s:latest ./$s
             docker push ${{ steps.ecr.outputs.registry }}/mern-$s:latest
           done
-
-      - name: Deploy ECS
-        run: |
-          aws ecs update-service \
-            --cluster mern \
-            --service mern \
-            --force-new-deployment \
-            --region us-east-1
-
-      - name: Wait for deployment
-        run: |
-          aws ecs wait services-stable \
-            --cluster mern \
-            --services mern \
-            --region us-east-1
+      - run: aws ecs update-service --cluster mern --service mern --force-new-deployment
 ```
