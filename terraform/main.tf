@@ -4,7 +4,7 @@ terraform {
     random = { source = "hashicorp/random", version = "~> 3.0" }
   }
 }
-provider "aws" { region = "ap-south-1" }
+provider "aws" { region = "us-east-1" }
 
 variable "admin_password" {
   type      = string
@@ -63,7 +63,7 @@ resource "aws_iam_role_policy" "secrets" {
 
 locals {
   logs = { logDriver = "awslogs", options = {
-    awslogs-group = aws_cloudwatch_log_group.app.name, awslogs-region = "ap-south-1", awslogs-stream-prefix = "app"
+    awslogs-group = aws_cloudwatch_log_group.app.name, awslogs-region = "us-east-1", awslogs-stream-prefix = "app"
   } }
 }
 
