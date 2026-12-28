@@ -42,4 +42,4 @@ jobs:
             docker push ${{ steps.ecr.outputs.registry }}/mern-$s:latest
           done
       - run: aws ecs update-service --cluster mern --service mern --force-new-deployment
-```
+
