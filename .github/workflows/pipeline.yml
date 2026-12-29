@@ -1,1 +1,64 @@
-# upar wala clean YAML paste karein
+name: pipeline
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Start application
+        run: cp .env.example .env && docker compose up -d --build
+
+      - name: Test login
+        run: |
+          curl --fail --retry 20 --retry-delay 3 --retry-all-errors \
+            -H 'Content-Type: application/json' \
+            -d '{"username":"admin","password":"change-me-123"}' \
+            http://localhost:8080/api/login
+
+  deploy:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v5
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: us-east-1
+          allowed-account-ids: 865681832736
+          role-session-name: GitHubActions
+
+      - name: Login to ECR
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build and push
+        run: |
+          for s in frontend backend; do
+            docker build -t ${{ steps.ecr.outputs.registry }}/mern-$s:latest ./$s
+            docker push ${{ steps.ecr.outputs.registry }}/mern-$s:latest
+          done
+
+      - name: Deploy ECS
+        run: |
+          aws ecs update-service \
+            --cluster mern \
+            --service mern \
+            --force-new-deployment \
+            --region us-east-1
