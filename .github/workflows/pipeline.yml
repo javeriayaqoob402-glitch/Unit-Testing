@@ -1,4 +1,3 @@
-
 name: pipeline
 
 on:
@@ -52,6 +51,8 @@ jobs:
         with:
           role-to-assume: ${{ vars.AWS_ROLE_ARN }}
           aws-region: us-east-1
+          allowed-account-ids: 865681832736
+          role-session-name: GitHubActions
 
       - name: Login to ECR
         id: ecr
